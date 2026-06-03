@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Приоритизация — ICE / RICE</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #d0d0d0;
+    color: #000;
+  }
+  header {
+    background: #b8b8b8;
+    color: #000;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: 3px solid #ffd400;
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; color: #000; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toolbar button {
+    background: #e8e8e8;
+    color: #000;
+    border: 2px solid #ffd400;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .toolbar button:hover { background: #ffd400; }
+
+  .tabs {
+    display: flex;
+    background: #c0c0c0;
+    border-bottom: 2px solid #ffd400;
+    padding: 0 20px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 12px 24px;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    font-weight: 500;
+    color: #000;
+    white-space: nowrap;
+  }
+  .tab:hover { background: #d8d8d8; }
+  .tab.active {
+    color: #000;
+    border-bottom-color: #ffd400;
+    background: #d8d8d8;
+    font-weight: 700;
+  }
+
+  .panel { padding: 20px; }
+  .panel-desc {
+    margin: 0 0 16px 0;
+    font-size: 13px;
+    color: #333;
+    background: #e8e8e8;
+    border: 1px solid #ffd400;
+    border-left: 4px solid #ffd400;
+    border-radius: 4px;
+    padding: 10px 14px;
+  }
+  .panel-desc b { color: #000; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #c8c8c8;
+    border: 2px solid #ffd400;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  thead th {
+    background: #b8b8b8;
+    color: #000;
+    text-align: left;
+    padding: 12px 10px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    border-bottom: 2px solid #ffd400;
+    white-space: nowrap;
+  }
+  thead th .hint {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    text-transform: none;
+    color: #555;
+    letter-spacing: 0;
+  }
+  tbody td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #aaa;
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: #d4d4d4; }
+
+  .rank {
+    width: 36px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: #000;
+  }
+  .rank-1 { color: #000; }
+  td .rank-badge {
+    display: inline-block;
+    min-width: 26px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #888;
+    color: #fff;
+  }
+  tr:nth-child(1) .rank-badge { background: #ffd400; color: #000; }
+  tr:nth-child(2) .rank-badge { background: #d9b400; color: #000; }
+  tr:nth-child(3) .rank-badge { background: #b89a00; color: #fff; }
+
+  input.task-input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #999;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: #000;
+  }
+  input.num-input {
+    width: 70px;
+    padding: 8px 6px;
+    border: 1px solid #999;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: #000;
+    text-align: center;
+  }
+  input.task-input:focus, input.num-input:focus {
+    outline: none;
+    border-color: #ffd400;
+    border-width: 2px;
+  }
+  input.num-input.invalid { border-color: #c00; background: #ffe8e8; }
+
+  .score {
+    font-weight: 700;
+    font-size: 17px;
+    text-align: center;
+    background: #ffd400;
+    border-radius: 4px;
+    padding: 8px 10px;
+    min-width: 70px;
+  }
+  .score-col { width: 110px; }
+
+  .del-btn {
+    background: #e8e8e8;
+    border: 1px solid #999;
+    color: #000;
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .del-btn:hover { background: #ffd400; border-color: #ffd400; }
+
+  .add-row-btn {
+    margin-top: 14px;
+    background: #ffd400;
+    color: #000;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .add-row-btn:hover { background: #fff200; }
+
+  .empty-hint {
+    text-align: center;
+    color: #555;
+    padding: 30px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Приоритизация бэклога — ICE / RICE</h1>
+  <div class="toolbar">
+    <button onclick="exportJSON()">Экспорт JSON</button>
+    <button onclick="document.getElementById('importFile').click()">Импорт JSON</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+    <button onclick="resetData()">Очистить</button>
+  </div>
+</header>
+
+<div class="tabs" id="tabs"></div>
+<div class="panel" id="panel"></div>
+
+<script>
+// Конфигурация двух методик
+const METHODS = {
+  ice: {
+    label: 'ICE',
+    desc: 'Оценка <b>ICE = Влияние × Уверенность × Простота</b>. Каждый параметр от 1 до 10. Задачи автоматически сортируются по убыванию оценки.',
+    fields: [
+      { key: 'impact',     label: 'Влияние',     hint: '1–10', min: 1, max: 10, suffix: '' },
+      { key: 'confidence', label: 'Уверенность', hint: '1–10', min: 1, max: 10, suffix: '' },
+      { key: 'ease',       label: 'Простота',    hint: '1–10', min: 1, max: 10, suffix: '' },
+    ],
+    scoreLabel: 'Оценка ICE',
+    compute: r => {
+      const v = ['impact','confidence','ease'].map(k => num(r[k]));
+      if (v.some(x => x === null)) return null;
+      return v[0] * v[1] * v[2];
+    },
+    scoreFormat: s => s === null ? '—' : s.toFixed(0),
+  },
+  rice: {
+    label: 'RICE',
+    desc: 'Оценка <b>RICE = (Охват × Влияние × Уверенность) / Затраты</b>. Охват — процент от штата (1–100%), переводится в долю. Влияние, Уверенность, Затраты — от 1 до 10. Сортировка по убыванию оценки.',
+    fields: [
+      { key: 'reach',      label: 'Охват',       hint: '1–100 %', min: 1, max: 100, suffix: '%' },
+      { key: 'impact',     label: 'Влияние',     hint: '1–10', min: 1, max: 10, suffix: '' },
+      { key: 'confidence', label: 'Уверенность', hint: '1–10', min: 1, max: 10, suffix: '' },
+      { key: 'effort',     label: 'Затраты',     hint: '1–10', min: 1, max: 10, suffix: '' },
+    ],
+    scoreLabel: 'Оценка RICE',
+    compute: r => {
+      const reach = num(r.reach), impact = num(r.impact), conf = num(r.confidence), eff = num(r.effort);
+      if ([reach, impact, conf, eff].some(x => x === null)) return null;
+      if (eff === 0) return null;
+      return (reach * impact * conf) / eff;
+    },
+    scoreFormat: s => s === null ? '—' : s.toFixed(2),
+  },
+};
+
+let data = { ice: [], rice: [] };
+let currentMethod = 'ice';
+
+function num(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+function init() {
+  const saved = localStorage.getItem('priority_data');
+  if (saved) {
+    try { data = JSON.parse(saved); } catch(e) {}
+  }
+  if (!data.ice) data.ice = [];
+  if (!data.rice) data.rice = [];
+  if (data.ice.length === 0) data.ice.push(newRow('ice'));
+  if (data.rice.length === 0) data.rice.push(newRow('rice'));
+  render();
+}
+
+function newRow(method) {
+  const row = { task: '' };
+  for (const f of METHODS[method].fields) row[f.key] = '';
+  return row;
+}
+
+function save() {
+  localStorage.setItem('priority_data', JSON.stringify(data));
+}
+
+function sortRows(method) {
+  const m = METHODS[method];
+  data[method].sort((a, b) => {
+    const sa = m.compute(a), sb = m.compute(b);
+    // строки без полной оценки — вниз
+    if (sa === null && sb === null) return 0;
+    if (sa === null) return 1;
+    if (sb === null) return -1;
+    return sb - sa;
+  });
+}
+
+function render() {
+  renderTabs();
+  renderPanel();
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = '';
+  for (const key of Object.keys(METHODS)) {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (key === currentMethod ? ' active' : '');
+    tab.textContent = METHODS[key].label;
+    tab.onclick = () => { currentMethod = key; render(); };
+    tabs.appendChild(tab);
+  }
+}
+
+function renderPanel() {
+  const panel = document.getElementById('panel');
+  const m = METHODS[currentMethod];
+  const rows = data[currentMethod];
+
+  let headCols = m.fields.map(f =>
+    `<th>${f.label}<span class="hint">${f.hint}</span></th>`).join('');
+
+  let bodyRows = rows.map((r, i) => {
+    const score = m.compute(r);
+    const fieldCells = m.fields.map(f => {
+      const val = r[f.key] ?? '';
+      const invalid = val !== '' && (num(val) === null || num(val) < f.min || num(val) > f.max);
+      return `<td><input class="num-input${invalid ? ' invalid' : ''}" type="number"
+        min="${f.min}" max="${f.max}" value="${escapeAttr(val)}"
+        oninput="updateField(${i}, '${f.key}', this.value)"
+        placeholder="${f.min}-${f.max}"></td>`;
+    }).join('');
+
+    return `
+      <tr>
+        <td class="rank"><span class="rank-badge">${i + 1}</span></td>
+        <td><input class="task-input" type="text" value="${escapeAttr(r.task)}"
+          placeholder="Опиши задачу..." oninput="updateField(${i}, 'task', this.value)"></td>
+        ${fieldCells}
+        <td class="score-col"><div class="score">${m.scoreFormat(score)}</div></td>
+        <td><button class="del-btn" onclick="deleteRow(${i})" title="Удалить">×</button></td>
+      </tr>`;
+  }).join('');
+
+  panel.innerHTML = `
+    <p class="panel-desc">${m.desc}</p>
+    <table>
+      <thead>
+        <tr>
+          <th class="rank">#</th>
+          <th>Задача</th>
+          ${headCols}
+          <th class="score-col">${m.scoreLabel}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+    <button class="add-row-btn" onclick="addRow()">+ Добавить задачу</button>
+  `;
+}
+
+function updateField(index, key, value) {
+  data[currentMethod][index][key] = value;
+  save();
+  if (key === 'task') {
+    // имя задачи не влияет на сортировку — обновим только оценку без пересортировки,
+    // чтобы фокус не прыгал во время набора
+    updateScoreCell(index);
+  } else {
+    rerenderAfterScoreChange(index, key);
+  }
+}
+
+function updateScoreCell(index) {
+  const m = METHODS[currentMethod];
+  const score = m.compute(data[currentMethod][index]);
+  const rows = document.querySelectorAll('#panel tbody tr');
+  if (rows[index]) {
+    const cell = rows[index].querySelector('.score');
+    if (cell) cell.textContent = m.scoreFormat(score);
+  }
+}
+
+// При смене числовой оценки: пересортировать и перерисовать, сохранив фокус
+function rerenderAfterScoreChange(index, key) {
+  sortRows(currentMethod);
+  const editedRow = data[currentMethod][index];
+  renderPanel();
+  // вернуть фокус в то же поле той же (уже перемещённой) строки
+  const newIndex = data[currentMethod].indexOf(editedRow);
+  const rows = document.querySelectorAll('#panel tbody tr');
+  if (rows[newIndex]) {
+    const input = rows[newIndex].querySelector(`input[oninput*="'${key}'"]`);
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      try { input.setSelectionRange(len, len); } catch(e) {}
+    }
+  }
+}
+
+function addRow() {
+  data[currentMethod].push(newRow(currentMethod));
+  save();
+  renderPanel();
+  // фокус в поле задачи новой строки (она внизу, т.к. без оценки)
+  const rows = document.querySelectorAll('#panel tbody tr');
+  const last = rows[rows.length - 1];
+  if (last) last.querySelector('.task-input').focus();
+}
+
+function deleteRow(index) {
+  data[currentMethod].splice(index, 1);
+  if (data[currentMethod].length === 0) data[currentMethod].push(newRow(currentMethod));
+  save();
+  renderPanel();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `priority-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      data = { ice: parsed.ice || [], rice: parsed.rice || [] };
+      if (data.ice.length === 0) data.ice.push(newRow('ice'));
+      if (data.rice.length === 0) data.rice.push(newRow('rice'));
+      save();
+      render();
+    } catch(err) {
+      alert('Ошибка чтения файла: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetData() {
+  if (!confirm('Очистить таблицу «' + METHODS[currentMethod].label + '»? Вторая вкладка не затрагивается.')) return;
+  data[currentMethod] = [newRow(currentMethod)];
+  save();
+  renderPanel();
+}
+
+function escapeAttr(s) {
+  if (s == null) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+init();
+</script>
+</body>
+</html>
